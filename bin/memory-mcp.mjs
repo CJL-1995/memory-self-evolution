@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 三端共用的记忆 MCP server（stdio，JSON-RPC 2.0，换行分隔）。
+// 各端共用的记忆 MCP server（stdio，JSON-RPC 2.0，换行分隔）。
 // Cursor、codebuddy 与 WorkBuddy 的 mcp.json 格式一致，同一份配置三端复用。
 // 手写协议而不引依赖：这个 server 要被短命/常驻两种方式反复启动，依赖越少启动越快、越不易坏。
 
@@ -13,7 +13,7 @@ import { openWithDefaultApp } from '../lib/core/open-file.mjs'
 
 const PROTOCOL_VERSION = '2024-11-05'
 
-// 由 setup 写进 mcp.json 的 --agent 决定，用于隔离不同客户端的旁路待确认提案。
+// 由 setup 注册的 --agent 决定，用于隔离不同客户端的旁路待确认提案。
 const agentIdx = process.argv.indexOf('--agent')
 const AGENT = agentIdx >= 0 ? String(process.argv[agentIdx + 1] || '') : ''
 
@@ -72,7 +72,7 @@ const TOOLS = [
   },
   {
     name: 'memory_config',
-    description: '查看或修改记忆系统配置。不传参数即查看全部；传 key 与 value 则修改。可调项含 recallTopK（rule 和 project 每轮各自最多召回几条，默认 3）、recallMinScore（rule 的召回下限）与 recallMinScoreProject（project 的召回下限），各自与同类 top1×0.6 取更高者作为保留线；recallMinMargin（领先幅度门控，-1 为关闭）、showRecall（召回到记忆时直接展示给用户，目前只有 Claude Code 支持，默认关闭）、confirm（写盘前是否弹确认）、decayDays（闲置满多少天扣一次置信度，正整数，默认 30）、enabled、sideApiBase、sideApiModel。sideApiBase 和 sideApiModel 没有缺省值，旁路必填。旁路 API 密钥不在这里，放在 side-secret.json 的 apiKey，同样必填。',
+    description: '查看或修改记忆系统配置。不传参数即查看全部；传 key 与 value 则修改。可调项含 recallTopK（rule 和 project 每轮各自最多召回几条，默认 3）、recallMinScore（rule 的召回下限）与 recallMinScoreProject（project 的召回下限），各自与同类 top1×0.6 取更高者作为保留线；recallMinMargin（领先幅度门控，-1 为关闭）、showRecall（召回到记忆时直接展示给用户，Claude Code 和 Codex 支持，默认关闭）、confirm（写盘前是否弹确认）、decayDays（闲置满多少天扣一次置信度，正整数，默认 30）、enabled、sideApiBase、sideApiModel。sideApiBase 和 sideApiModel 没有缺省值，旁路必填。旁路 API 密钥不在这里，放在 side-secret.json 的 apiKey，同样必填。',
     inputSchema: {
       type: 'object',
       properties: {

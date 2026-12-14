@@ -6,7 +6,7 @@ import path from 'node:path'
 import { isPluginHook, removePluginHookEvent } from '../../lib/core/hook-config.mjs'
 
 export const MCP_NAME = 'memory-self-evolution'
-// 整理记忆用的 skill，四端共用仓库里的同一份 SKILL.md，安装时复制到各端的 skill 目录。
+// 整理记忆用的 skill，各端共用仓库里的同一份 SKILL.md，安装时复制到各端的 skill 目录。
 export const SKILL_NAME = 'memory-self-evolution-manage'
 // 插件改名之前注册的名字，安装和卸载时一并清掉。
 const LEGACY_MCP_NAME = 'dsh-memory'

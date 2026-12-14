@@ -279,15 +279,15 @@ test('快照：HTML 转义正文，网址可点，序号和已废弃标记可见
   assert.doesNotMatch(html, /<script|<link|\bsrc=|@import|url\(/)
 })
 
-test('skill：四端都装到各自的个人 skill 目录，卸载时只删本插件的那一个', async (t) => {
+test('skill：各端都装到各自的个人 skill 目录，卸载时只删本插件的那一个', async (t) => {
   const home = await fsp.mkdtemp(path.join(os.tmpdir(), 'memory-skill-'))
   t.after(() => fsp.rm(home, { recursive: true, force: true }))
-  for (const dir of ['.cursor', '.codebuddy', '.workbuddy', '.claude']) await fsp.mkdir(path.join(home, dir))
+  for (const dir of ['.cursor', '.codebuddy', '.workbuddy', '.claude', '.codex']) await fsp.mkdir(path.join(home, dir))
   // 用户自己的另一个 skill 不能被动到。
   await fsp.mkdir(path.join(home, '.claude', 'skills', 'mine'), { recursive: true })
   await fsp.writeFile(path.join(home, '.claude', 'skills', 'mine', 'SKILL.md'), '自己的 skill')
-  const ctx = { nodeBin: '/node', hookScript: '/repo/bin/memory.mjs', mcpScript: '/repo/bin/memory-mcp.mjs', skillSource: SKILL_SOURCE, pathEnv: '' }
-  const expected = { cursor: '.cursor/skills', codebuddy: '.codebuddy/skills', workbuddy: '.workbuddy/skills', claude: '.claude/skills' }
+  const ctx = { nodeBin: '/node', hookScript: '/repo/bin/memory.mjs', mcpScript: '/repo/bin/memory-mcp.mjs', skillSource: SKILL_SOURCE, pathEnv: '', codexBin: path.join(home, 'missing-codex') }
+  const expected = { cursor: '.cursor/skills', codebuddy: '.codebuddy/skills', workbuddy: '.workbuddy/skills', claude: '.claude/skills', codex: '.codex/skills' }
   const source = await fsp.readFile(SKILL_SOURCE, 'utf8')
 
   for (const host of INSTALL_HOSTS) {
@@ -307,7 +307,7 @@ test('skill：四端都装到各自的个人 skill 目录，卸载时只删本�
   assert.equal(await fsp.readFile(path.join(home, '.claude', 'skills', 'mine', 'SKILL.md'), 'utf8'), '自己的 skill')
 })
 
-test('SKILL.md 符合四端对 skill 的要求，并写明只允许调用的工具', async () => {
+test('SKILL.md 符合各端对 skill 的要求，并写明只允许调用的工具', async () => {
   const body = await fsp.readFile(SKILL_SOURCE, 'utf8')
   const front = /^---\n([\s\S]*?)\n---\n/.exec(body)
   assert.ok(front, '缺少 frontmatter')

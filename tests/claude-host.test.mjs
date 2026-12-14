@@ -337,9 +337,9 @@ test('Claude 安装：找不到 claude 命令时 hook 照常注册并给出手�
 })
 
 test('--only 只选中一端，名字不对时报错并列出可选的名字', () => {
-  assert.deepEqual(selectHosts('').map((host) => host.id), ['cursor', 'codebuddy', 'workbuddy', 'claude'])
+  assert.deepEqual(selectHosts('').map((host) => host.id), ['cursor', 'codebuddy', 'workbuddy', 'claude', 'codex'])
   assert.equal(selectHosts(''), INSTALL_HOSTS)
   assert.deepEqual(selectHosts('claude').map((host) => host.name), ['Claude Code'])
   assert.deepEqual(selectHosts('cursor').map((host) => host.name), ['Cursor'])
-  assert.throws(() => selectHosts('vscode'), /cursor、codebuddy、workbuddy、claude 之一，收到「vscode」/)
+  assert.throws(() => selectHosts('vscode'), /cursor、codebuddy、workbuddy、claude、codex 之一，收到「vscode」/)
 })
