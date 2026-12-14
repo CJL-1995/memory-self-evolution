@@ -7,13 +7,13 @@ description: 查看、删除、合并或改写 memory-self-evolution 插件里�
 
 ## 针对的插件
 
-- 插件名是 memory-self-evolution。记忆库在 ~/.memory-self-evolution/，由 Cursor、CodeBuddy、WorkBuddy、Claude Code 四个客户端共用，在这里改了四端都生效。
+- 插件名是 memory-self-evolution。记忆库在 ~/.memory-self-evolution/，由 Cursor、CodeBuddy、WorkBuddy、Claude Code 和 Codex 共用，修改对已接入的客户端都生效。
 - 怎么认出这个插件的记忆：
   1. 会话开始注入的「# 长期记忆（自动生成，请勿手动编辑）」下面列出的规则；
   2. 每轮注入的「# 与本轮输入相关的长期记忆（自动召回）」下面的规则和项目事实；
   3. memory_read 返回的条目，每条带 id；
   4. ~/.memory-self-evolution/memories.html 里列出的条目。
-- 不属于这个插件的：客户端自带的记忆，包括 Claude Code 的 memory 目录和 CLAUDE.md、CodeBuddy 与 WorkBuddy 的 update_memory、Cursor 的 Memories 和 Rules。
+- 不属于这个插件的：客户端自带的记忆，包括 Codex 自带的记忆、Claude Code 的 memory 目录和 CLAUDE.md、CodeBuddy 与 WorkBuddy 的 update_memory、Cursor 的 Memories 和 Rules。
 
 ## 能做的事
 
@@ -30,9 +30,9 @@ description: 查看、删除、合并或改写 memory-self-evolution 插件里�
 - memory_list：看两组各有多少条；带 open=true 时在浏览器里打开 memories.html。
 - memory_read：按组读出记忆和 id，用来找目标、在对话里列出某一类记忆。
 - memory_update：执行删除、合并、改写。
-- 当前客户端的提问工具：执行前让用户确认，或有多个候选时让用户选。Cursor 是 AskQuestion，CodeBuddy 与 WorkBuddy 是 AskUserQuestion（CodeBuddy IDE 中为 ask_followup_question），Claude Code 是 AskUserQuestion。
+- 当前客户端的提问工具：执行前让用户确认，或有多个候选时让用户选。Cursor 是 AskQuestion，CodeBuddy 与 WorkBuddy 是 AskUserQuestion（CodeBuddy IDE 中为 ask_followup_question），Claude Code 是 AskUserQuestion。Codex 使用可用的 request_user_input_async 或 request_user_input，缺少提问工具时在对话里确认。收到明确答复后再操作。
 
-在 Claude Code 里这几个工具的名字带前缀，例如 mcp__memory-self-evolution__memory_update；在其它客户端里就是 memory_update。处理这些事时不调用以上之外的任何工具。
+Claude Code 和 Codex 里这些工具可能带 MCP 前缀，例如 mcp__memory-self-evolution__memory_update。按需加载的工具可按服务名 memory-self-evolution 和工具名查找。处理这些事时不调用以上之外的任何工具。
 
 ## 禁止事项
 

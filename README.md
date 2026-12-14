@@ -1,8 +1,10 @@
 # memory-self-evolution
 
-给 **Cursor**、**codebuddy**、**WorkBuddy** 和 **Claude Code** 用的自进化长期记忆。它把你在对话里表达过的偏好、规范和项目事实沉淀下来，靠本地向量模型按相关性召回。记忆强度统一用置信度描述：新建固定 0.5，强化或合并 +0.1，实际召回注入 +0.05，同一条记忆每天合计最多加 0.1，上限 1；闲置满 30 天（`decayDays` 可配置）实际扣除 0.05，降到 0.4 及以下标记废弃，一次都没被用到的新记忆最短 60 天被遗忘。
+给 **Cursor**、**codebuddy**、**WorkBuddy**、**Claude Code** 和 **Codex** 用的自进化长期记忆。它把你在对话里表达过的偏好、规范和项目事实沉淀下来，靠本地向量模型按相关性召回。记忆强度统一用置信度描述：新建固定 0.5，强化或合并 +0.1，实际召回注入 +0.05，同一条记忆每天合计最多加 0.1，上限 1；闲置满 30 天（`decayDays` 可配置）实际扣除 0.05，降到 0.4 及以下标记废弃，一次都没被用到的新记忆最短 60 天被遗忘。
 
 记忆文件存在 `~/.memory-self-evolution/`，几个客户端共用同一份，本地完成向量编码。沉淀新记忆要靠一个你自己提供的模型接口（OpenAI 兼容的 `chat/completions`）：旁路判别会向它发送用户原话和判重所需的相近记忆，不是完全离线运行。没配这个接口时，注入和召回照常工作，但不会记下新内容。用户原话在发送前会先在本地处理：去掉代码块和成片的代码、日志行，把形如密钥的字符串替换成 `[已隐去]`；处理后不足 6 个字或超过 500 个字的不发送。判重时发送的相近记忆不做这层处理。
+
+**Codex 用户**可以直接查看[安装与验证](#在-codex-里)。已经在其他客户端用过这个插件时，可以沿用原有的记忆库和判别接口。
 
 ## 它解决什么
 
@@ -37,7 +39,7 @@ npm run setup
    - 旁路判别接口的 `baseUrl`、`apiKey`、`apiModel`。这三项没有缺省值。输入 `skip` 跳过，安装后自己写入 `~/.memory-self-evolution/config.json` 的 `sideApiBase`、`sideApiModel`，以及 `side-secret.json` 的 `apiKey`。三项配齐之前不会沉淀新记忆，见下面「没配齐接口时」。
 2. 把选择写进 `~/.memory-self-evolution/`。目录不存在时会建出来。这里只落配置和密钥，记忆文件要等第一次写入才出现。同事装完是空记忆库。
 3. 下载向量模型 `bge-base-zh-v1.5`（约 98MB）到本仓库的 `node_modules/@huggingface/transformers/.cache/`。缓存已在则直接复用。下载失败时安装中止，后面的 hook 和 MCP 不会注册。
-4. 用当前 `node` 的绝对路径，把 hook 和 MCP 写进本机已经安装的客户端。没装的客户端跳过。已有的其他 hook 和 MCP 保留。本插件注册过时，只更新 node 与仓库路径，不会追加第二条。同时把整理记忆用的 skill 复制到各端的个人 skill 目录（`~/.cursor/skills`、`~/.codebuddy/skills`、`~/.workbuddy/skills`、`~/.claude/skills` 下的 `memory-self-evolution-manage`），见下面「整理记忆」。
+4. 用当前 `node` 的绝对路径，把 hook 和 MCP 写进本机已经安装的客户端。没装的客户端跳过。已有的其他 hook 和 MCP 保留。本插件注册过时，只更新 node 与仓库路径，不会追加第二条。同时把整理记忆用的 skill 复制到各端的个人 skill 目录（`~/.cursor/skills`、`~/.codebuddy/skills`、`~/.workbuddy/skills`、`~/.claude/skills`、`~/.codex/skills` 下的 `memory-self-evolution-manage`），见下面「整理记忆」。
 
 | 客户端 | hook | MCP |
 |---|---|---|
@@ -45,10 +47,11 @@ npm run setup
 | codebuddy（存在 `~/.codebuddy`） | `settings.json` 的 `SessionStart`、`UserPromptSubmit`、`Stop` | `mcp.json` 的 `memory-self-evolution` |
 | WorkBuddy（存在 `~/.workbuddy`） | `settings.json` 的 `SessionStart`、`UserPromptSubmit`、`Stop` | `mcp.json` 的 `memory-self-evolution` |
 | Claude Code（存在 `~/.claude`） | `settings.json` 的 `SessionStart`、`UserPromptSubmit`、`Stop` | 用 `claude mcp add --scope user` 注册，落在 `~/.claude.json` |
+| Codex（存在 `~/.codex` 或指定了已有的 `CODEX_HOME`） | `hooks.json` 的 `SessionStart`、`UserPromptSubmit`、`Stop` | `codex mcp add` 注册到用户级 `config.toml` |
 
 各端各自启动同一套 MCP 程序，共享本机记忆文件，不是共用一个常驻进程。工具列表固定为 `memory_list`、`memory_read`、`memory_update`、`memory_resolve` 和 `memory_config`。主模型能直接改记忆的只有 `memory_update`，只在你明确要求整理记忆时使用；新增记忆不经过主模型。
 
-注册完成后重启 Cursor、codebuddy、WorkBuddy 和 Claude Code，MCP 才会加载。之后只想重新注册时（比如换了 node 或挪了仓库）运行 `node tools/setup.mjs sidepath`，不再提问，同样会先确认模型缓存再重新注册；重新注册会清理旧版本遗留的本插件工具后 Hook，不影响其他插件。只想处理某一端时加 `--only`，比如 `node tools/setup.mjs --only claude`：只注册这一端，不问确认方式和接口，也不读写其它客户端的配置文件。注册的 hook 超时：会话开始 10 秒，回答结束 20 秒；每轮输入的 hook 在 Cursor 是 5 秒，在 codebuddy 和 WorkBuddy 是 10 秒，宿主会等它返回后再把本轮交给模型。
+注册完成后重启对应客户端，MCP 才会加载。之后只想重新注册时（比如换了 node 或挪了仓库）运行 `node tools/setup.mjs sidepath`，不再提问，同样会先确认模型缓存再重新注册；重新注册会清理旧版本遗留的本插件工具后 Hook，不影响其他插件。只想处理某一端时加 `--only`，比如 `node tools/setup.mjs --only claude`：只注册这一端，不问确认方式和接口，也不读写其它客户端的配置文件。注册的 hook 超时：会话开始 10 秒，回答结束 20 秒；每轮输入的 hook 在 Cursor 是 5 秒，在其他客户端是 10 秒，宿主会等它返回后再把本轮交给模型。
 
 ## 卸载
 
@@ -66,9 +69,9 @@ npm run uninstall
 
 **记什么。** 只记跨会话还用得上的内容：跨任务都适用的偏好和工作规范；文档、链接、仓库、目录、开关、账号这类长期查阅信息；跨项目通用的技术选型结论。只在当前任务里成立的内容不记，说得再肯定也一样：方案讨论和分析；对某个功能、工具或产品提的需求（包括对记忆插件本身怎么判别、分组、显示的要求，这些靠改代码实现）；实验、训练、数据处理里的参数、阶段结论和标注口径；单个 bug、需求或 MR 的细节；为当前任务交代的背景；假设和提问；对话内的澄清；带期限的安排。你明确说「记住」「记一下」时照记，不受这些限制。
 
-**旁路。** hook 在后台判断这句该不该记，不挡住本轮回答。判别模型一次给出该不该记、记忆正文和分组（`rule` 或 `project`），输出不是 JSON 的按不记处理；要记的再和最相近的 3 条已有记忆比一次，定出新增、强化、合并还是替换。能写记忆的工具只有 `memory_resolve(sessionID, decision)`。`confirm=false` 时后台直接新增、强化、合并或替换，`stop` 只让主模型把结果原样展示出来。两种模式下，写入结果的末尾都会标出这条记忆所在的分组，例如「归类：rule（规则与偏好）」，方便发现分错组；新增时是实际写入的分组，强化、合并、替换时是目标记忆所在的分组。`confirm=true` 时，`stop` 让主模型弹出确认，先不写；插件为每条提案给出 sessionID，用户点选后主模型调用一次 `memory_resolve`。decision 统一为 `create_rule`、`create_project`、`reinforce`、`merge`、`replace`、`discard`。`replace` 用在新说法和已有记忆冲突时，用新正文整条换掉旧记忆。新建和 `discard` 总是可选，`reinforce`、`merge`、`replace` 只在这条提案给出了对应选项时才接受。插件只消费 sessionID 对应的当前客户端待确认提案，正文、目标记忆和合并正文不能由主模型覆盖；无效、跨客户端、已处理或动作不匹配的 sessionID 会被拒绝，新一次弹窗会作废同一客户端同一会话之前问过但没点选的提案。sessionID 使用本地 256 位密钥，对 `agent + sessionKey + 每轮输入的 ID + SHA256(prompt) + version` 做 HMAC-SHA256（每轮输入的 ID 在 Cursor 是 `generation_id`，在 Claude Code 是 `prompt_id`，CodeBuddy 和 WorkBuddy 不提供）；同一 Hook 重试得到同一个 sessionID，并通过排他建档只启动一次分析。已结束任务保留 24 小时作为幂等墓碑。密钥首次使用时自动生成到 `~/.memory-self-evolution/session-secret`，权限 600，不经 MCP 或上下文返回。使用 CodeBuddy IDE 自定义智能体时，工具白名单里必须包含 `ask_followup_question`，否则无法弹窗。各端共用同一条旁路：请求 `sideApiBase/chat/completions`。`sideApiBase`、`sideApiModel` 和 `side-secret.json` 中的 `apiKey` 都没有缺省值，缺任何一项时不启动判别。
+**旁路。** hook 在后台判断这句该不该记，不挡住本轮回答。判别模型一次给出该不该记、记忆正文和分组（`rule` 或 `project`），输出不是 JSON 的按不记处理；要记的再和最相近的 3 条已有记忆比一次，定出新增、强化、合并还是替换。能写记忆的工具只有 `memory_resolve(sessionID, decision)`。`confirm=false` 时后台直接新增、强化、合并或替换，`Stop` 在 Codex 里直接展示写入结果，其他客户端由主模型转述。两种模式下，写入结果的末尾都会标出这条记忆所在的分组，例如「归类：rule（规则与偏好）」，方便发现分错组；新增时是实际写入的分组，强化、合并、替换时是目标记忆所在的分组。`confirm=true` 时，`stop` 让主模型弹出确认，先不写；插件为每条提案给出 sessionID，用户点选后主模型调用一次 `memory_resolve`。decision 统一为 `create_rule`、`create_project`、`reinforce`、`merge`、`replace`、`discard`。`replace` 用在新说法和已有记忆冲突时，用新正文整条换掉旧记忆。新建和 `discard` 总是可选，`reinforce`、`merge`、`replace` 只在这条提案给出了对应选项时才接受。插件只消费 sessionID 对应的当前客户端待确认提案，正文、目标记忆和合并正文不能由主模型覆盖；无效、跨客户端、已处理或动作不匹配的 sessionID 会被拒绝，新一次弹窗会作废同一客户端同一会话之前问过但没点选的提案。sessionID 使用本地 256 位密钥，对 `agent + sessionKey + 每轮输入的 ID + SHA256(prompt) + version` 做 HMAC-SHA256（每轮输入的 ID 在 Cursor 是 `generation_id`，在 Claude Code 是 `prompt_id`，在 Codex 是 `turn_id`，CodeBuddy 和 WorkBuddy 不提供）；同一 Hook 重试得到同一个 sessionID，并通过排他建档只启动一次分析。已结束任务保留 24 小时作为幂等墓碑。密钥首次使用时自动生成到 `~/.memory-self-evolution/session-secret`，权限 600，不经 MCP 或上下文返回。使用 CodeBuddy IDE 自定义智能体时，工具白名单里必须包含 `ask_followup_question`，否则无法弹窗。各端共用同一条旁路：请求 `sideApiBase/chat/completions`。`sideApiBase`、`sideApiModel` 和 `side-secret.json` 中的 `apiKey` 都没有缺省值，缺任何一项时不启动判别。
 
-旁路任务按 `agent + sessionKey` 强制隔离。Cursor 的 sessionKey 取 `conversation_id`，CodeBuddy / WorkBuddy / Claude Code 取 `session_id`。每次 Stop 只等待、展示和作废当前客户端当前会话的任务；其他会话或其他客户端的任务继续留在池中，等自己的 Stop 处理。Cursor 用于还原隐藏确认指令的临时文件也按客户端和会话分别保存。宿主没有提供稳定会话 ID 时 fail closed：本轮不启动旁路分析并记录原因，避免空 ID 串会话。正式落盘后的 `rule` / `project` 仍是跨会话共享的长期记忆。
+旁路任务按 `agent + sessionKey` 强制隔离。Cursor 的 sessionKey 取 `conversation_id`，CodeBuddy / WorkBuddy / Claude Code / Codex 取 `session_id`。每次 Stop 只等待、展示和作废当前客户端当前会话的任务；其他会话或其他客户端的任务继续留在池中，等自己的 Stop 处理。Cursor 用于还原隐藏确认指令的临时文件也按客户端和会话分别保存。宿主没有提供稳定会话 ID 时 fail closed：本轮不启动旁路分析并记录原因，避免空 ID 串会话。正式落盘后的 `rule` / `project` 仍是跨会话共享的长期记忆。
 
 **没配齐接口时。** 判别不启动，不会沉淀新记忆；已有记忆照常注入和召回。这时会话开始和每轮输入注入的不再是「后台在判断」的提醒，而是「记忆沉淀未启用」和启用方法，你陈述偏好或要求记住时，主模型会告诉你这句话不会被记下。急用可以用下面的命令直接写。
 
@@ -108,9 +111,41 @@ node bin/memory.mjs rule add "所有异常处理处都需要添加日志"
 
   插件发起的确认弹窗标题固定为「记忆确认·插件」。各端只在用户明确点选后调用 `memory_resolve`；明确选择「不落成」时传入同一 sessionID，并使用 `discard` 结束本次分析。提问工具自动返回 `Skipped`，或用户关闭/取消弹窗时不要调用 `memory_resolve`，未处理任务由下一次每日僵尸清理兜底。
 
-- **Claude Code 里的说法不同**：会话开始的职责边界和上面这段每轮提醒，在 Claude Code 里换成只约束本插件的说法，不要求主模型放下 Claude Code 自带的记忆。
+- **与客户端自带记忆并存**。Claude Code 和 Codex 的会话说明及每轮提醒只约束本插件，客户端自带的记忆仍按各自设置运行。
 - **规则上限**：从未废弃的 `rule` 中按已存储置信度降序选前 50 条，同分时最近活跃的在前。每轮语义召回仍从全部未废弃的 `rule` 和 `project` 中检索，不受该 50 条限制。
-- **每轮召回**：`rule` 和 `project` 分别召回，各自过自己的阈值、各自最多 3 条，注入时分「规则」「项目事实」两组列出，不合并排序；两类都没有过线时不注入。召回和旁路判别用同一套输入过滤：不是用户原话的输入（插件自己的确认续轮和通知、CodeBuddy 的点选答复、Claude Code 的子任务、斜杠命令和以标签开头的内容）、不足 6 个字的输入不召回；粘贴的代码块和成片的代码、日志行先去掉再召回，去掉后仍超过 500 个字的按粘贴内容处理，不召回。打分减的是随仓库分发的固定背景均值，不依赖记忆池，所以只有 1 条记忆时也能召回。项目事实不在 `sessionStart` 注入，只通过每轮召回进入上下文。
+- **每轮召回**：`rule` 和 `project` 分别召回，各自过自己的阈值、各自最多 3 条，注入时分「规则」「项目事实」两组列出，不合并排序；两类都没有过线时不注入。召回和旁路判别用同一套输入过滤：不是用户原话的输入（插件自己的确认续轮和通知、CodeBuddy 的点选答复、Claude Code 和 Codex 的子任务、斜杠命令和以标签开头的内容）、不足 6 个字的输入不召回；粘贴的代码块和成片的代码、日志行先去掉再召回，去掉后仍超过 500 个字的按粘贴内容处理，不召回。打分减的是随仓库分发的固定背景均值，不依赖记忆池，所以只有 1 条记忆时也能召回。项目事实不在 `sessionStart` 注入，只通过每轮召回进入上下文。
+
+## 在 Codex 里
+
+Codex CLI 和桌面端可共用同一份用户级配置。默认目录是 `~/.codex`，设置了 `CODEX_HOME` 时使用该目录。安装前请先运行一次 Codex，确认能在终端执行 `codex --version`。如果命令不在 PATH 中，可将 `MEMORY_CODEX_BIN` 设为 Codex CLI 的绝对路径。
+
+### 安装与验证
+
+在仓库根目录运行以下命令，只为 Codex 注册 Hook、MCP 和记忆管理技能。脚本会保留其他客户端的配置。
+
+```bash
+npm install
+node tools/setup.mjs --only codex
+codex mcp get memory-self-evolution
+```
+
+1. **检查 MCP。** 输出中应有 `enabled: true`，启动参数应包含 `memory-mcp.mjs` 和 `--agent codex`。注册后请重启 Codex。
+2. **审核 Hook。** 在桌面端「设置 → Hooks」或 CLI 的 `/hooks` 中，核对下表三项命令指向本仓库的 `bin/memory.mjs hook --agent codex`，再逐项信任。未信任的 Hook 会被跳过。移动仓库或更换 Node 路径后，重新注册并[审核变更的命令](https://developers.openai.com/codex/hooks/#review-and-trust-hooks)。
+3. **新建会话验证。** 试着说「用 memory_list 告诉我有多少条规则和项目事实」。能返回条数说明 MCP 已连接。若要核对自动召回，可开启 `showRecall`，再询问与已有记忆相关的问题。
+
+| Hook | 何时运行 | 作用 |
+|---|---|---|
+| `SessionStart` | 会话开始 | 按置信度注入最多 50 条有效规则，整段限制为 3000 字 |
+| `UserPromptSubmit` | 提交输入 | 本地按语义召回规则和项目事实，用 `turn_id` 区分不同轮次，后台判断是否值得记录 |
+| `Stop` | 回答结束 | 自动写入时直接展示结果，开启确认时请求续轮，等待用户选择 |
+
+### 新记忆如何写入
+
+`--only codex` 沿用共享设置，不会询问判别接口。首次使用时，请按[安装说明](#安装)配置 `sideApiBase`、`sideApiModel` 和 `apiKey`。缺少任一项时，仍可读取和召回已有记忆。接口配齐后，插件会把过滤后的输入和判重所需的相近记忆发送给该接口。
+
+默认 `confirm=true`，Codex 收到明确选择后才调用 `memory_resolve`。当前会话缺少提问工具时会跳过确认写入。`confirm=false` 时，后台自动写入，`Stop` 通过 `systemMessage` 展示结果。修改 `confirm` 会影响所有共用记忆库的客户端。
+
+只移除 Codex 的接入时，运行 `node tools/uninstall.mjs --only codex`。共享记忆库、模型缓存和其他客户端的注册都会保留。
 
 ## 在 Claude Code 里
 
@@ -159,9 +194,9 @@ node bin/memory.mjs trash                 # 列出回收站
 node bin/memory.mjs restore <id>          # 从回收站恢复一条记忆
 node bin/memory.mjs config                # 查看配置
 node bin/memory.mjs config recallTopK 5   # 改配置，下一轮输入即生效
-npm run setup                                 # 交互安装并注册 Cursor / codebuddy / WorkBuddy / Claude Code
-node tools/setup.mjs --only claude            # 只注册某一端，不问确认方式和接口，不碰其它客户端
-node tools/uninstall.mjs --only claude        # 只去掉某一端的 hook、MCP 和 skill，模型、配置和其它客户端不动
+npm run setup                                 # 交互安装并注册 Cursor / codebuddy / WorkBuddy / Claude Code / Codex
+node tools/setup.mjs --only codex             # 只接入 Codex，沿用现有的确认方式和判别接口
+node tools/uninstall.mjs --only codex         # 只移除 Codex 的 hook、MCP 和 skill，保留模型、共享配置和记忆
 npm run uninstall                             # 卸掉模型、hook、MCP 和配置，保留记忆与插件仓库
 node tools/setup.mjs sidepath                 # 不提问，确认模型缓存并重新注册；旧的阻塞模式配置同时改为旁路
 npm test                                      # 隔离回归，不读个人记忆、不请求模型接口
@@ -193,7 +228,7 @@ npm run build-background                      # 重新生成背景均值，换�
 | `recallMinScore` | `0.22` | `rule` 的召回下限，`-1` 关闭。实际保留线是 `max(该值, rule 的 top1 × 0.6)`，再截到 `recallTopK` |
 | `recallMinScoreProject` | `0.29` | `project` 的召回下限，规则同上，用 `project` 自己的 top1 算保留线。比 `rule` 高，是为了不让无关输入带出项目事实 |
 | `recallMinMargin` | `-1` | 对第二名的领先幅度下限，默认关闭 |
-| `showRecall` | `false` | 每轮召回到记忆时，把召回的条目直接展示给你，和注入给模型的逐字相同，不占模型的输出。目前只有 Claude Code 支持（走 hook 输出的 `systemMessage`）。改完从下一轮输入开始生效 |
+| `showRecall` | `false` | 每轮召回到记忆时，把召回的条目直接展示给你，和注入给模型的逐字相同，不占模型的输出。Claude Code 和 Codex 支持（走 hook 输出的 `systemMessage`）。改完从下一轮输入开始生效 |
 | `confirm` | `true` | 写盘前是否弹确认。关掉后后台直接写入，`stop` 只展示结果。改完从下一轮输入开始生效，不用重启客户端 |
 | `sideWaitMs` | `12000` | 回答结束后，`stop` 等待旁路结果的毫秒数 |
 | `decayDays` | `30` | 闲置满多少天实际扣一次置信度（`0.05`），必须是正整数，写错时按 30 处理。日检每天只跑一次，改动从次日首次会话开始生效 |
@@ -214,7 +249,7 @@ npm run build-background                      # 重新生成背景均值，换�
 
 改造前（两类合在一起排序、打分减当前记忆池的均值）同一批输入是 42/46 和 13/51，记忆库只有 1 条时召不回。阈值不是常数：换模型、改编码或重新生成背景均值后都要用 `npm run verify` 重新标定，记忆库明显变大后也值得重跑一次。
 
-功能回归使用 `npm test`：全部是隔离测试，覆盖置信度、HMAC sessionID 幂等、客户端与会话隔离、Skip/取消兜底、每日僵尸任务清理、每日实际衰减、衰减天数配置、时间戳重置、跨会话去重、CLI/MCP/旁路入口、接口没配齐和旧阻塞配置下的提示、旧数据兼容、召回边界、并发更新与锁恢复，Claude Code 这一端的适配和安装，删除、合并、改写与回收站、skill 的安装，以及下面「代码结构」里说的两份三端快照，不读取个人记忆或请求模型 API（旁路接口用假的实现代替）。`npm run verify` 是另一套依赖当前用户记忆池的召回评测，用例需按自己的记忆库写在 `~/.memory-self-evolution/verify-cases.json`，格式见 `tools/verify-gate.mjs` 头部注释。
+功能回归使用 `npm test`：全部是隔离测试，覆盖置信度、HMAC sessionID 幂等、客户端与会话隔离、Skip/取消兜底、每日僵尸任务清理、每日实际衰减、衰减天数配置、时间戳重置、跨会话去重、CLI/MCP/旁路入口、接口没配齐和旧阻塞配置下的提示、旧数据兼容、召回边界、并发更新与锁恢复，Claude Code 与 Codex 的适配和安装，删除、合并、改写与回收站、skill 的安装，以及下面「代码结构」里说的两份三端快照，不读取个人记忆或请求模型 API（旁路接口用假的实现代替）。`npm run verify` 是另一套依赖当前用户记忆池的召回评测，用例需按自己的记忆库写在 `~/.memory-self-evolution/verify-cases.json`，格式见 `tools/verify-gate.mjs` 头部注释。
 
 ## 代码结构
 

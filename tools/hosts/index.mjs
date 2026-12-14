@@ -5,8 +5,9 @@
 import cursor from './cursor.mjs'
 import { codebuddy, workbuddy } from './codebuddy.mjs'
 import claude from './claude.mjs'
+import codex from './codex.mjs'
 
-export const INSTALL_HOSTS = [cursor, codebuddy, workbuddy, claude]
+export const INSTALL_HOSTS = [cursor, codebuddy, workbuddy, claude, codex]
 
 // --only <id>：只处理某一端，其余几端的配置文件不读也不写。
 export function selectHosts(only) {

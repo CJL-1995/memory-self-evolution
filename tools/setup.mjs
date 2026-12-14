@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 给当前用户注册 Cursor、codebuddy、WorkBuddy 与 Claude Code 的 hook、MCP 和整理记忆用的 skill。
+// 给当前用户注册 Cursor、codebuddy、WorkBuddy、Claude Code 与 Codex 的 hook、MCP 和整理记忆用的 skill。
 // 已有其他 hook / MCP 会保留。本插件已注册时只更新 node 与仓库路径，不重复追加。
 //
 // 不带参数：交互安装。问是否弹确认，再问旁路接口的 baseUrl、apiKey、apiModel。

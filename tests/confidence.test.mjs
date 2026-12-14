@@ -537,7 +537,8 @@ test('Stop 只弹出当前客户端当前会话的待确认任务', async t => {
 })
 
 test('免确认已写入的结果在 Stop 时原样交给模型，不弹确认', async t => {
-  const h = await createMemoryHarness(t)
+  // 保持在下方测试任务的 24 小时保留期内。
+  const h = await createMemoryHarness(t, { now: '2026-10-06T17:31:00.000Z' })
   h.settings.confirm = false
   const side = await h.load('lib/core/sidepath.mjs')
   const jobs = path.join(h.root, 'side')

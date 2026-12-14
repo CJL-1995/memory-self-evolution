@@ -3,7 +3,7 @@
 // 人工也可直接用 list / read / rule 等子命令管理记忆库。
 //
 // 用法：
-//   memory-self-evolution hook [--agent cursor|codebuddy|workbuddy|claude]   从 stdin 读 hook 事件，按事件类型注入记忆或取回旁路结果
+//   memory-self-evolution hook [--agent cursor|codebuddy|workbuddy|claude|codex]   从 stdin 读 hook 事件，按事件类型注入记忆或取回旁路结果
 //   memory-self-evolution list                              列出两组记忆的条数
 //   memory-self-evolution read <rule|project>               打印该组记忆
 //   memory-self-evolution rule add "<规则>"                  直接新增一条规则，不经模型判断
