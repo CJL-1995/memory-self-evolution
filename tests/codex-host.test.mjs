@@ -6,8 +6,32 @@ import { fileURLToPath } from 'node:url'
 import { createMemoryHarness } from './helpers/memory.mjs'
 import { hostOf } from '../lib/hosts/index.mjs'
 import { selectHosts } from '../tools/hosts/index.mjs'
+import { diagnose } from '../tools/check-codex.mjs'
 
 const payload = { session_id: 'session-1', turn_id: 'turn-1', prompt: '以后每次提交前先跑测试' }
+
+test('Codex 检查按当前命令定位，能识别信任丢失、重复注册和 MCP 缺失', () => {
+  const script = name => fileURLToPath(new URL('../bin/' + name, import.meta.url))
+  const server = { enabled: true, transport: { type: 'stdio', command: process.execPath,
+    args: [script('memory-mcp.mjs'), '--agent', 'codex'] } }
+  const hooks = ['sessionStart', 'userPromptSubmit', 'stop'].map(eventName => ({
+    eventName, command: '"' + process.execPath + '" "' + script('memory.mjs') + '" hook --agent codex',
+    key: 'hooks.json:' + eventName + ':1:0', enabled: true, trustStatus: 'trusted',
+  }))
+  const block = text => '# BEGIN pixelcode-session-record trusted-hash block (do not edit inside)\n' +
+    text + '\n# END pixelcode-session-record trusted-hash block'
+  const own = '[hooks.state."' + hooks[2].key + '"]'
+  const other = block('[hooks.state."hooks.json:stop:0:0"]')
+  const check = patch => diagnose({ hooks, server, toml: own + '\n' + other, ...patch })
+  assert.deepEqual(check({}), [])
+  assert.match(check({ toml: block(own) }).join(), /Pixelcode/)
+  assert.match(check({ server: null }).join(), /MCP/)
+  assert.match(check({ hooks: [...hooks, hooks[2]] }).join(), /stop 重复/)
+  assert.match(check({ hooks: hooks.slice(1) }).join(), /sessionStart 未注册/)
+  hooks[1].trustStatus = 'untrusted'
+  hooks[2].enabled = false
+  assert.deepEqual(check({}), ['userPromptSubmit 需要在 /hooks 审核', 'stop 已禁用'])
+})
 
 test('Codex 只判别用户输入，按 turn_id 去重，并按事件注入上下文', async (t) => {
   const h = await createMemoryHarness(t)

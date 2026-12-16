@@ -44,7 +44,7 @@ const base = fileHost({
     return runMcp(dir, ['remove', MCP_NAME], ctx)
   },
   afterHooks() {
-    return '请在 Codex 设置 → Hooks 或 /hooks 里审核本插件的三个命令'
+    return '请在 Codex 设置 → Hooks 或 /hooks 里审核本插件的三个命令，随后运行 npm run check:codex 核对'
   },
 })
 
