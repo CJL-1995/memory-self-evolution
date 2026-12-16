@@ -139,6 +139,16 @@ codex mcp get memory-self-evolution
 | `UserPromptSubmit` | 提交输入 | 本地按语义召回规则和项目事实，用 `turn_id` 区分不同轮次，后台判断是否值得记录 |
 | `Stop` | 回答结束 | 自动写入时直接展示结果，开启确认时请求续轮，等待用户选择 |
 
+### 排查没有写入通知的问题
+
+在仓库目录运行 `npm run check:codex`，或用 `npm run check:codex -- /path/to/project` 检查指定工作区。命令查询 Codex 实际加载的 Hook 和 MCP 注册，并检查后台判别所需配置。它不会修改信任记录、调用判别模型或写入测试记忆。发现问题时退出码为 1。
+
+- **Hook 缺失或 MCP 路径有误**。运行 `node tools/setup.mjs --only codex`，重新审核命令后重启 Codex。只看见记忆管理技能不能证明自动写入已经启用。
+- **Hook 需要审核**。其他插件重排 `hooks.json` 后，原有信任记录可能不再匹配。在 `/hooks` 核对当前三个命令及其路径后再信任。
+- **配置落入 Pixelcode 管理区块**。备份 `config.toml`，只把属于记忆插件的完整表移到该区块外，保留 Pixelcode 自己的条目。再次运行检查，确认配置能在刷新后保留。
+
+自动写入成功后，Codex 会收到一条 Hook 系统消息。具体显示位置取决于客户端，可能需要展开 Hook 运行详情。普通提问或一次性任务如果没有产生记忆，就不会有新增通知。
+
 ### 新记忆如何写入
 
 `--only codex` 沿用共享设置，不会询问判别接口。首次使用时，请按[安装说明](#安装)配置 `sideApiBase`、`sideApiModel` 和 `apiKey`。缺少任一项时，仍可读取和召回已有记忆。接口配齐后，插件会把过滤后的输入和判重所需的相近记忆发送给该接口。
